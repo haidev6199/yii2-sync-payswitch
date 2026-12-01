@@ -4,21 +4,8 @@ namespace Haidev6199\PaySwitch\Tests\Integration;
 
 use Haidev6199\PaySwitch\Client\PaySwitchClient;
 use Haidev6199\PaySwitch\Config\PaySwitchConfig;
+use Haidev6199\PaySwitch\Endpoints;
 use Haidev6199\PaySwitch\Exceptions\BusinessException;
-use Haidev6199\PaySwitch\Request\AbstractRequest;
-use Haidev6199\PaySwitch\Request\Merchant\AddAcquirerRequest;
-use Haidev6199\PaySwitch\Request\Merchant\AddMerchantRequest;
-use Haidev6199\PaySwitch\Request\Merchant\GetMerchantRequest;
-use Haidev6199\PaySwitch\Request\Merchant\UpdateMerchantRequest;
-use Haidev6199\PaySwitch\Request\MidTid\AddAcquirerTidRequest;
-use Haidev6199\PaySwitch\Request\MidTid\AddSysTidRequest;
-use Haidev6199\PaySwitch\Request\MidTid\ChangeSysTidPinRequest;
-use Haidev6199\PaySwitch\Request\MidTid\GetAcquirerTidRequest;
-use Haidev6199\PaySwitch\Request\MidTid\GetSysTidRequest;
-use Haidev6199\PaySwitch\Request\MidTid\UpdateSysTidStatusRequest;
-use Haidev6199\PaySwitch\Request\Reader\AddReaderRequest;
-use Haidev6199\PaySwitch\Request\Reader\GetReaderRequest;
-use Haidev6199\PaySwitch\Request\Reader\ResetConfigFlagsRequest;
 use Haidev6199\PaySwitch\Tests\Support\MockTransport;
 use PHPUnit\Framework\TestCase;
 
@@ -30,85 +17,108 @@ final class EndpointsTest extends TestCase
     private const BASE = 'http://payswitch.test';
 
     /**
-     * @return array<string, array{0: AbstractRequest, 1: string, 2: string[]}>
+     * @return array<string, array{0: string, 1: array<string, mixed>, 2: string, 3: string[]}>
      */
     public function endpointProvider(): array
     {
         return [
             'add-merchant' => [
-                new AddMerchantRequest('merchant01', 'Passw0rd!', 'Cua Hang ABC', 'ABC', 'Ho Chi Minh', 'Phuong Ben Nghe', '123 Nguyen Hue', 'merchant01@example.com', '0912345678'),
+                'addMerchant',
+                ['username' => 'merchant01', 'password' => 'Passw0rd!', 'merchantName' => 'Cua Hang ABC', 'shortName' => 'ABC', 'city' => 'Ho Chi Minh', 'ward' => 'Phuong Ben Nghe', 'address' => '123 Nguyen Hue', 'email' => 'merchant01@example.com', 'phone' => '0912345678'],
                 '/api/merchant/add-merchant',
                 ['username', 'password', 'merchantName', 'shortName', 'email', 'phone', 'city', 'ward', 'address'],
             ],
             'get-merchant' => [
-                new GetMerchantRequest(42),
+                'getMerchant',
+                ['merchantId' => 42],
                 '/api/merchant/get-merchant',
                 ['merchantId'],
             ],
             'update-merchant' => [
-                new UpdateMerchantRequest(42, 'Cua Hang ABC - Updated', 'merchant01@example.com', '0912345678', 'Ho Chi Minh', 'Phuong Sai Gon', '456 Le Loi'),
+                'updateMerchant',
+                ['merchantId' => 42, 'merchantName' => 'Cua Hang ABC - Updated', 'email' => 'merchant01@example.com', 'phone' => '0912345678', 'city' => 'Ho Chi Minh', 'ward' => 'Phuong Sai Gon', 'address' => '456 Le Loi'],
                 '/api/merchant/update-merchant',
                 ['merchantId', 'merchantName', 'email', 'phone', 'city', 'ward', 'address'],
             ],
             'add-acquirer' => [
-                new AddAcquirerRequest('ACQ00000001', 'Ngan hang thanh toan', 'ACTIVE'),
+                'addAcquirer',
+                ['name' => 'ACQ00000001', 'description' => 'Ngan hang thanh toan', 'status' => 'ACTIVE'],
                 '/api/merchant/add-acquirer',
                 ['name', 'description', 'status'],
             ],
             'add-reader' => [
-                new AddReaderRequest('SN0000000001', 'ACTIVE', 'PAX_A920', 42),
+                'addReader',
+                ['serialNumber' => 'SN0000000001', 'status' => 'ACTIVE', 'readerType' => 'PAX_A920', 'merchantId' => 42],
                 '/api/reader/add-reader',
                 ['serialNumber', 'status', 'readerType', 'merchantId'],
             ],
             'get-reader' => [
-                new GetReaderRequest('SN0000000001'),
+                'getReader',
+                ['serialNumber' => 'SN0000000001'],
                 '/api/reader/get-reader',
                 ['serialNumber'],
             ],
             'reset-config-flags' => [
-                new ResetConfigFlagsRequest(null, true, 'CAPK'),
+                'resetConfigFlags',
+                ['allReaders' => true, 'configType' => 'CAPK'],
                 '/api/reader/reset-config-flags',
                 ['allReaders', 'configType'],
             ],
             'add-sys-tid' => [
-                new AddSysTidRequest('ST00000001', 'SM00000001', '123456', 42, '123 Nguyen Hue', 'T00000001', 'M00000001', 'ACQ00000001', 'VND'),
+                'addSysTid',
+                ['sysTid' => 'ST00000001', 'sysMid' => 'SM00000001', 'pin' => '123456', 'merchantId' => 42, 'address' => '123 Nguyen Hue', 'acquirerTid' => 'T00000001', 'acquirerMid' => 'M00000001', 'acquirer' => 'ACQ00000001', 'currency' => 'VND'],
                 '/api/mid-tid/add-sys-tid',
                 ['sysTid', 'sysMid', 'pin', 'merchantId', 'address', 'acquirerTid', 'acquirerMid', 'acquirer', 'currency'],
             ],
             'add-acquirer-tid' => [
-                new AddAcquirerTidRequest('ST00000001', 'U00000002', 'M00000001', 'ACQ00000001', 'ACTIVE', 'VND'),
+                'addAcquirerTid',
+                ['sysTid' => 'ST00000001', 'tid' => 'U00000002', 'mid' => 'M00000001', 'acquirer' => 'ACQ00000001', 'status' => 'ACTIVE', 'currency' => 'VND'],
                 '/api/mid-tid/add-acquirer-tid',
                 ['sysTid', 'tid', 'mid', 'acquirer', 'status', 'currency'],
             ],
             'get-acquirer-tid' => [
-                new GetAcquirerTidRequest('U00000002', 'ACQ00000001'),
+                'getAcquirerTid',
+                ['tid' => 'U00000002', 'acquirer' => 'ACQ00000001'],
                 '/api/mid-tid/get-acquirer-tid',
                 ['tid', 'acquirer'],
             ],
             'get-sys-tid' => [
-                new GetSysTidRequest('ST00000001'),
+                'getSysTid',
+                ['sysTid' => 'ST00000001'],
                 '/api/mid-tid/get-sys-tid',
                 ['sysTid'],
             ],
             'change-sys-tid-pin' => [
-                new ChangeSysTidPinRequest('ST00000001', '654321'),
+                'changeSysTidPin',
+                ['sysTid' => 'ST00000001', 'newPin' => '654321'],
                 '/api/mid-tid/change-sys-tid-pin',
                 ['sysTid', 'newPin'],
             ],
             'update-sys-tid-status' => [
-                new UpdateSysTidStatusRequest('ST00000001', 'INACTIVE'),
+                'updateSysTidStatus',
+                ['sysTid' => 'ST00000001', 'status' => 'INACTIVE'],
                 '/api/mid-tid/update-sys-tid-status',
                 ['sysTid', 'status'],
             ],
         ];
     }
 
+    public function testProviderCoversEveryEndpoint(): void
+    {
+        $covered = array_map(function (array $row): string {
+            return $row[0];
+        }, array_values($this->endpointProvider()));
+
+        self::assertEqualsCanonicalizing(Endpoints::names(), $covered);
+    }
+
     /**
      * @dataProvider endpointProvider
      *
-     * @param string[] $expectedKeys
+     * @param array<string, mixed> $params
+     * @param string[]             $expectedKeys
      */
-    public function testEndpointSendsExpectedRequestAndParsesSuccess(AbstractRequest $request, string $path, array $expectedKeys): void
+    public function testEndpointSendsExpectedRequestAndParsesSuccess(string $method, array $params, string $path, array $expectedKeys): void
     {
         $transport = (new MockTransport())->respondJson(200, [
             'code' => '200',
@@ -117,7 +127,7 @@ final class EndpointsTest extends TestCase
         ]);
         $client = new PaySwitchClient(new PaySwitchConfig(self::BASE), $transport);
 
-        $response = $client->send($request);
+        $response = $client->{$method}($params);
 
         self::assertTrue($response->success);
         self::assertSame(['id' => 1], $response->data['data']);
@@ -133,9 +143,10 @@ final class EndpointsTest extends TestCase
     /**
      * @dataProvider endpointProvider
      *
-     * @param string[] $expectedKeys
+     * @param array<string, mixed> $params
+     * @param string[]             $expectedKeys
      */
-    public function testEndpointMapsBusinessErrorFromBody(AbstractRequest $request, string $path, array $expectedKeys): void
+    public function testEndpointMapsBusinessErrorFromBody(string $method, array $params, string $path, array $expectedKeys): void
     {
         $transport = (new MockTransport())->respondJson(409, [
             'timestamp' => 't',
@@ -146,7 +157,7 @@ final class EndpointsTest extends TestCase
         $client = new PaySwitchClient(new PaySwitchConfig(self::BASE), $transport);
 
         try {
-            $client->send($request);
+            $client->{$method}($params);
             self::fail('Phải ném BusinessException');
         } catch (BusinessException $e) {
             self::assertSame('409', $e->getErrorCode());

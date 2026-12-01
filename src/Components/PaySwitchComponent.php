@@ -14,7 +14,7 @@ use yii\base\Component;
  *       'class' => \Haidev6199\PaySwitch\Components\PaySwitchComponent::class,
  *   ],
  *
- * Gọi: Yii::$app->payswitch->addMerchant(new AddMerchantRequest(...));
+ * Gọi: Yii::$app->payswitch->getMerchant(['merchantId' => 42]);
  */
 class PaySwitchComponent extends Component
 {

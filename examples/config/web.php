@@ -7,6 +7,12 @@
 
 return [
     'components' => [
+        // Cho phép Yii::$app->request->getBodyParams() đọc body JSON (dùng trong examples/PaySwitchController.php)
+        'request' => [
+            'parsers' => [
+                'application/json' => \yii\web\JsonParser::class,
+            ],
+        ],
         'payswitch' => [
             'class' => \Haidev6199\PaySwitch\Components\PaySwitchComponent::class,
             // Để trống thì đọc từ env: PAYSWITCH_BASE_URL, PAYSWITCH_TIMEOUT, PAYSWITCH_CONNECT_TIMEOUT,

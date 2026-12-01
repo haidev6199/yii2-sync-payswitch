@@ -69,9 +69,7 @@ php -r "require 'vendor/autoload.php'; echo class_exists('Haidev6199\\PaySwitch\
 Trong controller, service hoặc console command:
 
 ```php
-use Haidev6199\PaySwitch\Request\Merchant\GetMerchantRequest;
-
-$response = Yii::$app->payswitch->getMerchant(new GetMerchantRequest(999999999));
+$response = Yii::$app->payswitch->getMerchant(['merchantId' => 999999999]);
 ```
 
 Quy tắc quan trọng:
@@ -104,10 +102,9 @@ Mục đích: kiểm tra phân biệt lỗi nghiệp vụ và HTTP error.
 
 ```php
 use Haidev6199\PaySwitch\Exceptions\BusinessException;
-use Haidev6199\PaySwitch\Request\Merchant\GetMerchantRequest;
 
 try {
-    Yii::$app->payswitch->getMerchant(new GetMerchantRequest(999999999));
+    Yii::$app->payswitch->getMerchant(['merchantId' => 999999999]);
 } catch (BusinessException $e) {
     echo $e->getErrorCode();   // code trong body, ví dụ 404
     echo $e->getMessage();     // message trong body
@@ -123,9 +120,7 @@ Kỳ vọng:
 ### 4.3. Get reader không tồn tại
 
 ```php
-use Haidev6199\PaySwitch\Request\Reader\GetReaderRequest;
-
-Yii::$app->payswitch->getReader(new GetReaderRequest('SN_NOT_EXIST'));
+Yii::$app->payswitch->getReader(['serialNumber' => 'SN_NOT_EXIST']);
 ```
 
 Kỳ vọng: `BusinessException` với `error_code` theo response của server (ví dụ `READER_NOT_FOUND`).
@@ -133,9 +128,7 @@ Kỳ vọng: `BusinessException` với `error_code` theo response của server (
 ### 4.4. Get sys TID không tồn tại
 
 ```php
-use Haidev6199\PaySwitch\Request\MidTid\GetSysTidRequest;
-
-Yii::$app->payswitch->getSysTid(new GetSysTidRequest('SYS_NOT_EXIST'));
+Yii::$app->payswitch->getSysTid(['sysTid' => 'SYS_NOT_EXIST']);
 ```
 
 Kỳ vọng: `BusinessException`, không phải `ApiResponse success = false`.
@@ -145,21 +138,19 @@ Kỳ vọng: `BusinessException`, không phải `ApiResponse success = false`.
 Chỉ chạy trên UAT với dữ liệu test duy nhất. Không chạy trên production.
 
 ```php
-use Haidev6199\PaySwitch\Request\Merchant\AddMerchantRequest;
-
 $suffix = substr((string) time(), -8);
 
-$response = Yii::$app->payswitch->addMerchant(new AddMerchantRequest(
-    'manual' . $suffix,
-    'Passw0rd!',
-    'Cua Hang Manual Test',
-    'MT' . $suffix,
-    'Ho Chi Minh',
-    'Phuong Ben Nghe',
-    '123 Nguyen Hue',
-    'manual' . $suffix . '@example.com',
-    '09' . $suffix
-));
+$response = Yii::$app->payswitch->addMerchant([
+    'username' => 'manual' . $suffix,
+    'password' => 'Passw0rd!',
+    'merchantName' => 'Cua Hang Manual Test',
+    'shortName' => 'MT' . $suffix,
+    'city' => 'Ho Chi Minh',
+    'ward' => 'Phuong Ben Nghe',
+    'address' => '123 Nguyen Hue',
+    'email' => 'manual' . $suffix . '@example.com',
+    'phone' => '09' . $suffix,
+]);
 ```
 
 Kỳ vọng:
@@ -169,10 +160,8 @@ Kỳ vọng:
 ### 4.6. Add acquirer
 
 ```php
-use Haidev6199\PaySwitch\Request\Merchant\AddAcquirerRequest;
-
 $acquirer = 'ACQ' . substr((string) time(), -8);
-$response = Yii::$app->payswitch->addAcquirer(new AddAcquirerRequest($acquirer, 'Ngan hang test', 'ACTIVE'));
+$response = Yii::$app->payswitch->addAcquirer(['name' => $acquirer, 'description' => 'Ngan hang test', 'status' => 'ACTIVE']);
 ```
 
 Kỳ vọng: `success = true`. Lưu tên acquirer để dùng ở các test MID/TID.
@@ -180,10 +169,13 @@ Kỳ vọng: `success = true`. Lưu tên acquirer để dùng ở các test MID/
 ### 4.7. Add reader
 
 ```php
-use Haidev6199\PaySwitch\Request\Reader\AddReaderRequest;
-
 $serial = 'SN' . substr((string) time(), -10);
-$response = Yii::$app->payswitch->addReader(new AddReaderRequest($serial, 'ACTIVE', 'PAX_A920', 42));
+$response = Yii::$app->payswitch->addReader([
+    'serialNumber' => $serial,
+    'status' => 'ACTIVE',
+    'readerType' => 'PAX_A920',
+    'merchantId' => 42,
+]);
 ```
 
 Kỳ vọng: `success = true`. Thay `42` bằng `merchantId` thật từ bước 4.5.
@@ -191,20 +183,18 @@ Kỳ vọng: `success = true`. Thay `42` bằng `merchantId` thật từ bước
 ### 4.8. Add SYS TID có acquirer
 
 ```php
-use Haidev6199\PaySwitch\Request\MidTid\AddSysTidRequest;
-
 $suffix = substr((string) time(), -8);
-$response = Yii::$app->payswitch->addSysTid(new AddSysTidRequest(
-    'ST' . $suffix,
-    'SM' . $suffix,
-    '123456',
-    42,
-    '123 Nguyen Hue, Ho Chi Minh',
-    'T' . $suffix,
-    'M' . $suffix,
-    'ACQ_TEN_DA_LUU',
-    'VND'
-));
+$response = Yii::$app->payswitch->addSysTid([
+    'sysTid' => 'ST' . $suffix,
+    'sysMid' => 'SM' . $suffix,
+    'pin' => '123456',
+    'merchantId' => 42,
+    'address' => '123 Nguyen Hue, Ho Chi Minh',
+    'acquirerTid' => 'T' . $suffix,
+    'acquirerMid' => 'M' . $suffix,
+    'acquirer' => 'ACQ_TEN_DA_LUU',
+    'currency' => 'VND',
+]);
 ```
 
 Kỳ vọng: `success = true`; kiểm tra `data['data']['sysTid']` và `data['data']['acquirerTid']`.
@@ -212,17 +202,11 @@ Kỳ vọng: `success = true`; kiểm tra `data['data']['sysTid']` và `data['da
 ### 4.9. Reset config flags
 
 ```php
-use Haidev6199\PaySwitch\Request\Reader\ResetConfigFlagsRequest;
-
 // Một reader
-$response = Yii::$app->payswitch->resetConfigFlags(
-    new ResetConfigFlagsRequest('SN_DA_LUU', false, 'EMV_CONFIG')
-);
+$response = Yii::$app->payswitch->resetConfigFlags(['serialNumber' => 'SN_DA_LUU', 'configType' => 'EMV_CONFIG']);
 
 // Tất cả reader
-$response = Yii::$app->payswitch->resetConfigFlags(
-    new ResetConfigFlagsRequest(null, true, 'CAPK')
-);
+$response = Yii::$app->payswitch->resetConfigFlags(['allReaders' => true, 'configType' => 'CAPK']);
 ```
 
 Kỳ vọng: `data['data']['resetCount']` là số.
@@ -230,8 +214,8 @@ Kỳ vọng: `data['data']['resetCount']` là số.
 Validation mong đợi (không gửi request):
 
 ```php
-new ResetConfigFlagsRequest('SN_DA_LUU', true); // ValidationException
-new ResetConfigFlagsRequest(null, false);      // ValidationException
+Yii::$app->payswitch->resetConfigFlags(['serialNumber' => 'SN_DA_LUU', 'allReaders' => true]); // ValidationException
+Yii::$app->payswitch->resetConfigFlags(['allReaders' => false]);                              // ValidationException
 ```
 
 ### 4.10. Validation trước khi gửi
@@ -240,31 +224,51 @@ Các trường hợp sau phải ném `ValidationException` **trước khi gọi 
 
 ```php
 use Haidev6199\PaySwitch\Exceptions\ValidationException;
-use Haidev6199\PaySwitch\Request\Merchant\AddMerchantRequest;
-use Haidev6199\PaySwitch\Request\MidTid\AddSysTidRequest;
 
 try {
-    new AddSysTidRequest('ST1', 'SM1', '12345', 42); // PIN 5 số
+    // PIN 5 số
+    Yii::$app->payswitch->addSysTid(['sysTid' => 'ST1', 'sysMid' => 'SM1', 'pin' => '12345', 'merchantId' => 42]);
 } catch (ValidationException $e) {
     // đúng
 }
 
-$request = new AddMerchantRequest('', 'Passw0rd!', 'Name', '', 'HCM', '', '');
-$request->validate(); // có lỗi shortName, city, ward, address
+try {
+    // Gõ sai tên field
+    Yii::$app->payswitch->getMerchant(['merchantID' => 42]);
+} catch (ValidationException $e) {
+    $e->getErrors(); // "merchantID không phải field hợp lệ của getMerchant.", "merchantId là bắt buộc."
+}
 ```
+
+### 4.11. Chạy script tự động
+
+Script `examples/smoke_test.php` gọi lần lượt toàn bộ API trên server thật và in PASS/FAIL (chạy trong thư mục package sau khi `composer install`):
+
+```bash
+# Chỉ health, các endpoint get-* với dữ liệu không tồn tại, validation (an toàn)
+PAYSWITCH_BASE_URL=https://pay-switch-uat.quikpay.vn php examples/smoke_test.php
+
+# Thêm các endpoint add/update/change/reset, tạo dữ liệu có suffix thời gian (CHỈ UAT)
+PAYSWITCH_BASE_URL=https://pay-switch-uat.quikpay.vn php examples/smoke_test.php --write
+
+# Dùng merchant/acquirer đã có thay vì tạo mới
+php examples/smoke_test.php --write --merchant-id=42 --acquirer=ACQ_DA_CO
+```
+
+Script tự đọc file `.env` ở root package nếu có. Exit code `1` khi có case FAIL.
 
 ## 5. Bảng kiểm tra nhanh
 
 | Case | Cách gọi | Kết quả mong đợi |
 |---|---|---|
 | Health | `healthCheck()` | `success = true`, `data` chứa `Health Check OK !!!` |
-| Merchant không tồn tại | `getMerchant(999999999)` | `BusinessException` |
-| Reader không tồn tại | `getReader('SN_NOT_EXIST')` | `BusinessException` |
-| Sys TID không tồn tại | `getSysTid('SYS_NOT_EXIST')` | `BusinessException` |
+| Merchant không tồn tại | `getMerchant(['merchantId' => 999999999])` | `BusinessException` |
+| Reader không tồn tại | `getReader(['serialNumber' => 'SN_NOT_EXIST'])` | `BusinessException` |
+| Sys TID không tồn tại | `getSysTid(['sysTid' => 'SYS_NOT_EXIST'])` | `BusinessException` |
 | Add merchant trùng username | `addMerchant(...)` với username cũ | `BusinessException`, `error_code` phản ánh lỗi 409 |
 | Add acquirer trùng tên | `addAcquirer(...)` với tên cũ | `BusinessException` |
-| PIN sai | `AddSysTidRequest(..., '12345', ...)` | `ValidationException`, không gửi HTTP |
-| Reset flags truyền cả serial + allReaders | `ResetConfigFlagsRequest('SN1', true)` | `ValidationException`, không gửi HTTP |
+| PIN sai | `addSysTid([... 'pin' => '12345' ...])` | `ValidationException`, không gửi HTTP |
+| Reset flags truyền cả serial + allReaders | `resetConfigFlags(['serialNumber' => 'SN1', 'allReaders' => true])` | `ValidationException`, không gửi HTTP |
 | HTTP 5xx / server lỗi | (mô phỏng bằng mock trong unit test) | `HttpException` hoặc `BusinessException` theo body |
 
 ## 6. Xử lý lỗi thường gặp

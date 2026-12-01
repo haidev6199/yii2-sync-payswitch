@@ -10,8 +10,6 @@ use Haidev6199\PaySwitch\Exceptions\HttpException;
 use Haidev6199\PaySwitch\Exceptions\InvalidResponseException;
 use Haidev6199\PaySwitch\Exceptions\TimeoutException;
 use Haidev6199\PaySwitch\Exceptions\ValidationException;
-use Haidev6199\PaySwitch\Request\Merchant\GetMerchantRequest;
-use Haidev6199\PaySwitch\Request\Merchant\AddAcquirerRequest;
 use Haidev6199\PaySwitch\Tests\Support\MockTransport;
 use PHPUnit\Framework\TestCase;
 
@@ -31,7 +29,7 @@ final class PaySwitchClientTest extends TestCase
         $body = ['code' => '200', 'message' => 'Success', 'timestamp' => 't', 'data' => ['id' => 42]];
         $transport = (new MockTransport())->respondJson(200, $body);
 
-        $response = $this->client($transport)->getMerchant(new GetMerchantRequest(42));
+        $response = $this->client($transport)->getMerchant(['merchantId' => 42]);
 
         self::assertTrue($response->success);
         self::assertSame(200, $response->http_status);
@@ -45,7 +43,7 @@ final class PaySwitchClientTest extends TestCase
         $transport = (new MockTransport())->respondJson(200, ['code' => '01', 'message' => 'Sai dữ liệu']);
 
         try {
-            $this->client($transport)->getMerchant(new GetMerchantRequest(1));
+            $this->client($transport)->getMerchant(['merchantId' => 1]);
             self::fail('Phải ném BusinessException');
         } catch (BusinessException $e) {
             self::assertSame('01', $e->getErrorCode());
@@ -64,7 +62,7 @@ final class PaySwitchClientTest extends TestCase
         ]);
 
         try {
-            $this->client($transport)->getMerchant(new GetMerchantRequest(999999999));
+            $this->client($transport)->getMerchant(['merchantId' => 999999999]);
             self::fail('Phải ném BusinessException');
         } catch (BusinessException $e) {
             self::assertSame('404', $e->getErrorCode());
@@ -77,7 +75,7 @@ final class PaySwitchClientTest extends TestCase
         $transport = (new MockTransport())->respond(500, '<html>Internal Server Error</html>');
 
         try {
-            $this->client($transport)->addAcquirer(new AddAcquirerRequest('ACQ1'));
+            $this->client($transport)->addAcquirer(['name' => 'ACQ1']);
             self::fail('Phải ném HttpException');
         } catch (HttpException $e) {
             self::assertSame(500, $e->getHttpStatus());
@@ -95,7 +93,7 @@ final class PaySwitchClientTest extends TestCase
         ]);
 
         $this->expectException(HttpException::class);
-        $this->client($transport)->addAcquirer(new AddAcquirerRequest('ACQ1'));
+        $this->client($transport)->addAcquirer(['name' => 'ACQ1']);
     }
 
     public function testInvalidJsonOnSuccessStatusIsInvalidResponse(): void
@@ -103,7 +101,7 @@ final class PaySwitchClientTest extends TestCase
         $transport = (new MockTransport())->respond(200, '{not json');
 
         $this->expectException(InvalidResponseException::class);
-        $this->client($transport)->getMerchant(new GetMerchantRequest(1));
+        $this->client($transport)->getMerchant(['merchantId' => 1]);
     }
 
     public function testSuccessStatusWithoutCodeIsInvalidResponse(): void
@@ -111,7 +109,7 @@ final class PaySwitchClientTest extends TestCase
         $transport = (new MockTransport())->respondJson(200, ['data' => ['id' => 1]]);
 
         $this->expectException(InvalidResponseException::class);
-        $this->client($transport)->getMerchant(new GetMerchantRequest(1));
+        $this->client($transport)->getMerchant(['merchantId' => 1]);
     }
 
     public function testTimeoutIsPropagatedAfterRetryOnReadOperation(): void
@@ -122,7 +120,7 @@ final class PaySwitchClientTest extends TestCase
             ->fail(new TimeoutException('timeout'));
 
         try {
-            $this->client($transport)->getMerchant(new GetMerchantRequest(1));
+            $this->client($transport)->getMerchant(['merchantId' => 1]);
             self::fail('Phải ném TimeoutException');
         } catch (TimeoutException $e) {
             self::assertCount(2, $transport->calls);
@@ -135,7 +133,7 @@ final class PaySwitchClientTest extends TestCase
             ->fail(new ConnectionException('down'))
             ->respondJson(200, ['code' => '200', 'message' => 'OK', 'data' => ['id' => 1]]);
 
-        $response = $this->client($transport)->getMerchant(new GetMerchantRequest(1));
+        $response = $this->client($transport)->getMerchant(['merchantId' => 1]);
 
         self::assertTrue($response->success);
         self::assertCount(2, $transport->calls);
@@ -146,7 +144,7 @@ final class PaySwitchClientTest extends TestCase
         $transport = (new MockTransport())->fail(new TimeoutException('timeout'));
 
         try {
-            $this->client($transport, false)->getMerchant(new GetMerchantRequest(1));
+            $this->client($transport, false)->getMerchant(['merchantId' => 1]);
             self::fail('Phải ném TimeoutException');
         } catch (TimeoutException $e) {
             self::assertCount(1, $transport->calls);
@@ -160,7 +158,7 @@ final class PaySwitchClientTest extends TestCase
             ->respondJson(200, ['code' => '200', 'message' => 'OK', 'data' => []]);
 
         try {
-            $this->client($transport)->addAcquirer(new AddAcquirerRequest('ACQ1'));
+            $this->client($transport)->addAcquirer(['name' => 'ACQ1']);
             self::fail('Phải ném ConnectionException');
         } catch (ConnectionException $e) {
             self::assertCount(1, $transport->calls);
@@ -172,7 +170,7 @@ final class PaySwitchClientTest extends TestCase
         $transport = new MockTransport();
 
         try {
-            $this->client($transport)->addAcquirer(new AddAcquirerRequest(''));
+            $this->client($transport)->addAcquirer(['name' => '']);
             self::fail('Phải ném ValidationException');
         } catch (ValidationException $e) {
             self::assertNotEmpty($e->getErrors());

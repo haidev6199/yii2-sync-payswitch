@@ -5,30 +5,19 @@ namespace Haidev6199\PaySwitch\Client;
 use Haidev6199\PaySwitch\Client\Transport\Yii2HttpTransport;
 use Haidev6199\PaySwitch\Config\PaySwitchConfig;
 use Haidev6199\PaySwitch\Contracts\HttpTransportInterface;
+use Haidev6199\PaySwitch\Endpoints;
 use Haidev6199\PaySwitch\Exceptions\BusinessException;
 use Haidev6199\PaySwitch\Exceptions\ConnectionException;
 use Haidev6199\PaySwitch\Exceptions\HttpException;
 use Haidev6199\PaySwitch\Exceptions\InvalidResponseException;
 use Haidev6199\PaySwitch\Exceptions\TimeoutException;
 use Haidev6199\PaySwitch\Exceptions\ValidationException;
-use Haidev6199\PaySwitch\Request\AbstractRequest;
-use Haidev6199\PaySwitch\Request\MidTid\AddAcquirerTidRequest;
-use Haidev6199\PaySwitch\Request\MidTid\AddSysTidRequest;
-use Haidev6199\PaySwitch\Request\MidTid\ChangeSysTidPinRequest;
-use Haidev6199\PaySwitch\Request\MidTid\GetAcquirerTidRequest;
-use Haidev6199\PaySwitch\Request\MidTid\GetSysTidRequest;
-use Haidev6199\PaySwitch\Request\MidTid\UpdateSysTidStatusRequest;
-use Haidev6199\PaySwitch\Request\Merchant\AddAcquirerRequest;
-use Haidev6199\PaySwitch\Request\Merchant\AddMerchantRequest;
-use Haidev6199\PaySwitch\Request\Merchant\GetMerchantRequest;
-use Haidev6199\PaySwitch\Request\Merchant\UpdateMerchantRequest;
-use Haidev6199\PaySwitch\Request\Reader\AddReaderRequest;
-use Haidev6199\PaySwitch\Request\Reader\GetReaderRequest;
-use Haidev6199\PaySwitch\Request\Reader\ResetConfigFlagsRequest;
 use Haidev6199\PaySwitch\Response\ApiResponse;
+use Haidev6199\PaySwitch\Validator;
 
 /**
- * Client nghiệp vụ PaySwitch. Mọi method nhận Request DTO và trả ApiResponse hoặc ném exception.
+ * Client nghiệp vụ PaySwitch. Mọi method nhận mảng tham số (key = tên field API, * = bắt buộc)
+ * và trả ApiResponse hoặc ném exception. Danh sách field/rule: Endpoints.
  *
  * Quy tắc thành công: HTTP 2xx và body có code = "200".
  * Retry: chỉ endpoint chỉ đọc (get-*) và chỉ khi lỗi kết nối/timeout, tối đa 1 lần.
@@ -52,23 +41,23 @@ final class PaySwitchClient
     }
 
     /**
+     * Gọi một API theo tên khai báo trong Endpoints (ví dụ 'getMerchant') với mảng tham số.
+     *
+     * @param array<string, mixed> $params
+     *
      * @throws ValidationException|BusinessException|HttpException|InvalidResponseException|ConnectionException|TimeoutException
      */
-    public function send(AbstractRequest $request): ApiResponse
+    public function call(string $endpoint, array $params = []): ApiResponse
     {
-        $errors = $request->validate();
-        if ($errors !== []) {
-            throw new ValidationException($errors);
-        }
-
-        $url = $this->config->url($request->path());
-        $payload = $request->toArray();
+        $definition = Endpoints::get($endpoint);
+        $payload = Validator::payload($endpoint, $params);
+        $url = $this->config->url($definition['path']);
 
         $raw = $this->withRetry(
             function () use ($url, $payload): array {
                 return $this->transport->post($url, $payload);
             },
-            $request->isReadOnly()
+            $definition['readOnly']
         );
 
         return $this->parseJsonResponse($raw['status'], $raw['body']);
@@ -76,73 +65,112 @@ final class PaySwitchClient
 
     // ---- Merchant ----
 
-    public function addMerchant(AddMerchantRequest $request): ApiResponse
+    /**
+     * @param array $params username*, password*, merchantName*, shortName*, city*, ward*, address*, email, phone (10 số)
+     */
+    public function addMerchant(array $params): ApiResponse
     {
-        return $this->send($request);
+        return $this->call(__FUNCTION__, $params);
     }
 
-    public function getMerchant(GetMerchantRequest $request): ApiResponse
+    /**
+     * @param array $params merchantId*
+     */
+    public function getMerchant(array $params): ApiResponse
     {
-        return $this->send($request);
+        return $this->call(__FUNCTION__, $params);
     }
 
-    public function updateMerchant(UpdateMerchantRequest $request): ApiResponse
+    /**
+     * @param array $params merchantId*, merchantName*, email, phone (10 số), city, ward, address
+     */
+    public function updateMerchant(array $params): ApiResponse
     {
-        return $this->send($request);
+        return $this->call(__FUNCTION__, $params);
     }
 
-    public function addAcquirer(AddAcquirerRequest $request): ApiResponse
+    /**
+     * @param array $params name*, description, status (ACTIVE|INACTIVE)
+     */
+    public function addAcquirer(array $params): ApiResponse
     {
-        return $this->send($request);
+        return $this->call(__FUNCTION__, $params);
     }
 
     // ---- Reader ----
 
-    public function addReader(AddReaderRequest $request): ApiResponse
+    /**
+     * @param array $params serialNumber*, status* (ACTIVE|INACTIVE), readerType*, merchantId*
+     */
+    public function addReader(array $params): ApiResponse
     {
-        return $this->send($request);
+        return $this->call(__FUNCTION__, $params);
     }
 
-    public function getReader(GetReaderRequest $request): ApiResponse
+    /**
+     * @param array $params serialNumber*
+     */
+    public function getReader(array $params): ApiResponse
     {
-        return $this->send($request);
+        return $this->call(__FUNCTION__, $params);
     }
 
-    public function resetConfigFlags(ResetConfigFlagsRequest $request): ApiResponse
+    /**
+     * @param array $params serialNumber HOẶC allReaders=true (đúng một trong hai), configType (EMV_CONFIG|CAPK)
+     */
+    public function resetConfigFlags(array $params): ApiResponse
     {
-        return $this->send($request);
+        return $this->call(__FUNCTION__, $params);
     }
 
     // ---- MID / TID ----
 
-    public function addSysTid(AddSysTidRequest $request): ApiResponse
+    /**
+     * @param array $params sysTid*, sysMid*, pin* (6-8 số), merchantId*, address (≤255), acquirerTid, acquirerMid, acquirer (bắt buộc khi có acquirerTid), currency (ISO 4217)
+     */
+    public function addSysTid(array $params): ApiResponse
     {
-        return $this->send($request);
+        return $this->call(__FUNCTION__, $params);
     }
 
-    public function addAcquirerTid(AddAcquirerTidRequest $request): ApiResponse
+    /**
+     * @param array $params sysTid*, tid*, mid*, acquirer*, status* (ACTIVE|INACTIVE), currency (ISO 4217)
+     */
+    public function addAcquirerTid(array $params): ApiResponse
     {
-        return $this->send($request);
+        return $this->call(__FUNCTION__, $params);
     }
 
-    public function getAcquirerTid(GetAcquirerTidRequest $request): ApiResponse
+    /**
+     * @param array $params tid*, acquirer*
+     */
+    public function getAcquirerTid(array $params): ApiResponse
     {
-        return $this->send($request);
+        return $this->call(__FUNCTION__, $params);
     }
 
-    public function getSysTid(GetSysTidRequest $request): ApiResponse
+    /**
+     * @param array $params sysTid*
+     */
+    public function getSysTid(array $params): ApiResponse
     {
-        return $this->send($request);
+        return $this->call(__FUNCTION__, $params);
     }
 
-    public function changeSysTidPin(ChangeSysTidPinRequest $request): ApiResponse
+    /**
+     * @param array $params sysTid*, newPin* (6-8 số)
+     */
+    public function changeSysTidPin(array $params): ApiResponse
     {
-        return $this->send($request);
+        return $this->call(__FUNCTION__, $params);
     }
 
-    public function updateSysTidStatus(UpdateSysTidStatusRequest $request): ApiResponse
+    /**
+     * @param array $params sysTid*, status* (ACTIVE|INACTIVE)
+     */
+    public function updateSysTidStatus(array $params): ApiResponse
     {
-        return $this->send($request);
+        return $this->call(__FUNCTION__, $params);
     }
 
     // ---- Health (không dùng JSON envelope) ----

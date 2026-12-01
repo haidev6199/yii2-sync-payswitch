@@ -1,6 +1,6 @@
 <?php
 
-namespace Haidev6199\PaySwitch\Request;
+namespace Haidev6199\PaySwitch;
 
 /**
  * Giá trị CommonStatus theo collection hiện có.

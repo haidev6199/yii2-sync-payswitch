@@ -1,6 +1,6 @@
 <?php
 
-namespace Haidev6199\PaySwitch\Request\Reader;
+namespace Haidev6199\PaySwitch;
 
 /**
  * Giá trị configType cho reset-config-flags theo collection hiện có.
