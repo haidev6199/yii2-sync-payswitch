@@ -82,11 +82,19 @@ class PaySwitchController extends Controller
         });
     }
 
-    /** Body: name*, description, status (ACTIVE|INACTIVE) */
+    /** Body: name*, description, status (ACTIVE|PENDING|SUSPENDED) */
     public function actionAddAcquirer(): Response
     {
         return $this->respond(function () {
             return Yii::$app->payswitch->addAcquirer($this->body());
+        });
+    }
+
+    /** Body: name* */
+    public function actionGetAcquirer(): Response
+    {
+        return $this->respond(function () {
+            return Yii::$app->payswitch->getAcquirer($this->body());
         });
     }
 
@@ -158,7 +166,7 @@ class PaySwitchController extends Controller
         });
     }
 
-    /** Body: sysTid*, status* (ACTIVE|INACTIVE) */
+    /** Body: sysTid*, status* (ACTIVE|PENDING|SUSPENDED) */
     public function actionUpdateSysTidStatus(): Response
     {
         return $this->respond(function () {

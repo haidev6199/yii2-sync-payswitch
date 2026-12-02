@@ -96,7 +96,7 @@ final class ValidatorTest extends TestCase
 
     public function testErrorMessagesDoNotLeakValues(): void
     {
-        $errors = self::errors('addSysTid', ['sysTid' => 'ST1', 'sysMid' => 'SM1', 'pin' => '99x99', 'merchantId' => 1]);
+        $errors = self::errors('addSysTid', ['sysTid' => 'ST000001', 'sysMid' => 'SM0000000000001', 'pin' => '99x99', 'merchantId' => 1]);
 
         self::assertNotEmpty($errors);
         self::assertStringNotContainsString('99x99', implode(' ', $errors));
@@ -108,10 +108,21 @@ final class ValidatorTest extends TestCase
         self::assertSame([], self::errors('addAcquirer', ['name' => 'ACQ1', 'status' => 'ACTIVE']));
     }
 
+    public function testStatusFollowsServerEnum(): void
+    {
+        // API docs server: ACTIVE | PENDING | SUSPENDED (không có INACTIVE)
+        foreach (['ACTIVE', 'PENDING', 'SUSPENDED'] as $status) {
+            self::assertSame([], self::errors('updateSysTidStatus', ['sysTid' => 'ST1', 'status' => $status]));
+        }
+        self::assertNotEmpty(self::errors('addReader', [
+            'serialNumber' => 'SN1', 'status' => 'INACTIVE', 'readerType' => 'PAX_A920', 'merchantId' => 1,
+        ]));
+    }
+
     public function testSysTidPinAcceptsSixToEightDigits(): void
     {
         $make = function (string $pin): array {
-            return self::errors('addSysTid', ['sysTid' => 'ST1', 'sysMid' => 'SM1', 'pin' => $pin, 'merchantId' => 1]);
+            return self::errors('addSysTid', ['sysTid' => 'ST000001', 'sysMid' => 'SM0000000000001', 'pin' => $pin, 'merchantId' => 1]);
         };
 
         self::assertNotEmpty($make('12345'));
@@ -124,21 +135,36 @@ final class ValidatorTest extends TestCase
     public function testAcquirerTidRequiresAcquirer(): void
     {
         self::assertNotEmpty(self::errors('addSysTid', [
-            'sysTid' => 'ST1', 'sysMid' => 'SM1', 'pin' => '123456', 'merchantId' => 1,
-            'acquirerTid' => 'T1', 'acquirerMid' => 'M1',
+            'sysTid' => 'ST000001', 'sysMid' => 'SM0000000000001', 'pin' => '123456', 'merchantId' => 1,
+            'acquirerTid' => 'T0000001', 'acquirerMid' => 'M00000000000001',
         ]));
+    }
+
+    public function testAddSysTidLengthsFollowServerSchema(): void
+    {
+        $valid = [
+            'sysTid' => 'STBTID01', 'sysMid' => 'STBMID000000001', 'pin' => '123456', 'merchantId' => 3,
+            'acquirerTid' => '20260518', 'acquirerMid' => '202605000000018', 'acquirer' => 'ACQ_STB',
+        ];
+        self::assertSame([], self::errors('addSysTid', $valid));
+
+        // Lỗi thực tế trên UAT: sysMid 8 ký tự → server trả 400
+        self::assertSame(['sysMid phải dài đúng 15 ký tự.'], self::errors('addSysTid', ['sysMid' => 'STBMID01'] + $valid));
+        self::assertNotEmpty(self::errors('addSysTid', ['sysTid' => 'ST1'] + $valid));
+        self::assertNotEmpty(self::errors('addSysTid', ['acquirerTid' => '202605181'] + $valid));
+        self::assertNotEmpty(self::errors('addSysTid', ['acquirerMid' => '20260500000001'] + $valid));
     }
 
     public function testAddSysTidRejectsInvalidCurrency(): void
     {
         self::assertNotEmpty(self::errors('addSysTid', [
-            'sysTid' => 'ST1', 'sysMid' => 'SM1', 'pin' => '123456', 'merchantId' => 1, 'currency' => 'XXY1',
+            'sysTid' => 'ST000001', 'sysMid' => 'SM0000000000001', 'pin' => '123456', 'merchantId' => 1, 'currency' => 'XXY1',
         ]));
     }
 
     public function testAddSysTidAddressLimitIs255Characters(): void
     {
-        $base = ['sysTid' => 'ST1', 'sysMid' => 'SM1', 'pin' => '123456', 'merchantId' => 1];
+        $base = ['sysTid' => 'ST000001', 'sysMid' => 'SM0000000000001', 'pin' => '123456', 'merchantId' => 1];
 
         self::assertNotEmpty(self::errors('addSysTid', $base + ['address' => str_repeat('a', 256)]));
         self::assertSame([], self::errors('addSysTid', $base + ['address' => str_repeat('a', 255)]));

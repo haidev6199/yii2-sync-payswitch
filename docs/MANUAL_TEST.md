@@ -74,8 +74,8 @@ $response = Yii::$app->payswitch->getMerchant(['merchantId' => 999999999]);
 
 Quy tắc quan trọng:
 
-- `success = true` chỉ khi HTTP 2xx **và** `code = "200"`.
-- Mọi `code` khác `"200"` là lỗi nghiệp vụ, ném `BusinessException`, kể cả HTTP 200.
+- `success = true` chỉ khi HTTP 2xx **và** `code = 0` (server UAT; `"200"` cũng được chấp nhận).
+- Mọi `code` khác là lỗi nghiệp vụ, ném `BusinessException`, kể cả HTTP 200.
 - `ApiResponse::$data` là toàn bộ JSON body PaySwitch trả về.
 - Không log `password`, `pin`, `newPin`, header hoặc response body.
 

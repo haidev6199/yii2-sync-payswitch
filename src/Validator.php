@@ -134,6 +134,9 @@ final class Validator
                     if (strpos($rule, 'max:') === 0 && self::strlen($value) > (int) substr($rule, 4)) {
                         return $name . ' tối đa ' . substr($rule, 4) . ' ký tự.';
                     }
+                    if (strpos($rule, 'len:') === 0 && self::strlen($value) !== (int) substr($rule, 4)) {
+                        return $name . ' phải dài đúng ' . substr($rule, 4) . ' ký tự.';
+                    }
             }
         }
 

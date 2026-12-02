@@ -19,12 +19,13 @@ use Haidev6199\PaySwitch\Validator;
  * Client nghiệp vụ PaySwitch. Mọi method nhận mảng tham số (key = tên field API, * = bắt buộc)
  * và trả ApiResponse hoặc ném exception. Danh sách field/rule: Endpoints.
  *
- * Quy tắc thành công: HTTP 2xx và body có code = "200".
+ * Quy tắc thành công: HTTP 2xx và body có code = 0 (server thật) hoặc "200" (Postman collection cũ).
  * Retry: chỉ endpoint chỉ đọc (get-*) và chỉ khi lỗi kết nối/timeout, tối đa 1 lần.
  */
 final class PaySwitchClient
 {
-    public const SUCCESS_CODE = '200';
+    /** Mã code trong body được coi là thành công. Server UAT trả 0; giữ "200" để tương thích. */
+    public const SUCCESS_CODES = ['0', '200'];
     public const PATH_HOME = '/';
     public const PATH_HEALTHCHECK = '/healthcheck';
     public const PATH_API_DOCS = '/api-docs';
@@ -90,9 +91,17 @@ final class PaySwitchClient
     }
 
     /**
-     * @param array $params name*, description, status (ACTIVE|INACTIVE)
+     * @param array $params name*, description, status (ACTIVE|PENDING|SUSPENDED)
      */
     public function addAcquirer(array $params): ApiResponse
+    {
+        return $this->call(__FUNCTION__, $params);
+    }
+
+    /**
+     * @param array $params name*
+     */
+    public function getAcquirer(array $params): ApiResponse
     {
         return $this->call(__FUNCTION__, $params);
     }
@@ -100,7 +109,7 @@ final class PaySwitchClient
     // ---- Reader ----
 
     /**
-     * @param array $params serialNumber*, status* (ACTIVE|INACTIVE), readerType*, merchantId*
+     * @param array $params serialNumber*, status* (ACTIVE|PENDING|SUSPENDED), readerType*, merchantId*
      */
     public function addReader(array $params): ApiResponse
     {
@@ -134,7 +143,7 @@ final class PaySwitchClient
     }
 
     /**
-     * @param array $params sysTid*, tid*, mid*, acquirer*, status* (ACTIVE|INACTIVE), currency (ISO 4217)
+     * @param array $params sysTid*, tid*, mid*, acquirer*, status* (ACTIVE|PENDING|SUSPENDED), currency (ISO 4217)
      */
     public function addAcquirerTid(array $params): ApiResponse
     {
@@ -166,7 +175,7 @@ final class PaySwitchClient
     }
 
     /**
-     * @param array $params sysTid*, status* (ACTIVE|INACTIVE)
+     * @param array $params sysTid*, status* (ACTIVE|PENDING|SUSPENDED)
      */
     public function updateSysTidStatus(array $params): ApiResponse
     {
@@ -265,7 +274,7 @@ final class PaySwitchClient
         $code = (string) $decoded['code'];
         $message = (string) $decoded['message'];
 
-        if ($isSuccess && $code === self::SUCCESS_CODE) {
+        if ($isSuccess && in_array($code, self::SUCCESS_CODES, true)) {
             return new ApiResponse(true, $status, null, null, $decoded);
         }
 
@@ -273,7 +282,9 @@ final class PaySwitchClient
             $message !== '' ? $message : 'PaySwitch trả về lỗi nghiệp vụ.',
             $code,
             $status,
-            $body
+            $body,
+            null,
+            isset($decoded['errorDetails']) && is_array($decoded['errorDetails']) ? $decoded['errorDetails'] : []
         );
     }
 

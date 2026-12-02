@@ -171,7 +171,7 @@ Nếu server dùng HTTPS với chứng chỉ nội bộ, hãy cấu hình CA tru
 - Có sẵn hằng số cho giá trị cố định:
 
 ```php
-use Haidev6199\PaySwitch\CommonStatus; // CommonStatus::ACTIVE, CommonStatus::INACTIVE
+use Haidev6199\PaySwitch\CommonStatus; // CommonStatus::ACTIVE, ::PENDING, ::SUSPENDED
 use Haidev6199\PaySwitch\ConfigType;   // ConfigType::EMV_CONFIG, ConfigType::CAPK
 ```
 
@@ -181,7 +181,7 @@ Gọi thành công trả về `Haidev6199\PaySwitch\Response\ApiResponse`. Mọi
 
 | Thuộc tính | Kiểu | Ý nghĩa |
 |---|---|---|
-| `success` | bool | `true` khi HTTP 2xx và body có `code = "200"` |
+| `success` | bool | `true` khi HTTP 2xx và body có `code = 0` (hoặc `"200"`) |
 | `http_status` | int | HTTP status thực tế |
 | `error_code` | ?string | Luôn `null` khi thành công |
 | `message` | ?string | Luôn `null` khi thành công |
@@ -194,7 +194,7 @@ $response = Yii::$app->payswitch->addMerchant([...]);
 $merchantId = $response->data['data']['id'];
 ```
 
-Quy tắc thành công: chỉ HTTP status là chưa đủ. Body phải có `code = "200"`. Body có `code` khác `"200"` là lỗi nghiệp vụ, kể cả khi HTTP 200.
+Quy tắc thành công: chỉ HTTP status là chưa đủ. Body phải có `code = 0` (server UAT trả số `0`; `"200"` của Postman collection cũ vẫn được chấp nhận). Body có `code` khác là lỗi nghiệp vụ, kể cả khi HTTP 200.
 
 ### 4.3. Danh sách API
 
@@ -206,6 +206,7 @@ Field có dấu `*` là bắt buộc. Định nghĩa đầy đủ (path, field, 
 | `getMerchant` | `POST /api/merchant/get-merchant` | `merchantId*` | Có (1 lần) |
 | `updateMerchant` | `POST /api/merchant/update-merchant` | `merchantId*`, `merchantName*`, `email`, `phone`, `city`, `ward`, `address` | Không |
 | `addAcquirer` | `POST /api/merchant/add-acquirer` | `name*`, `description`, `status` | Không |
+| `getAcquirer` | `POST /api/merchant/get-acquirer` | `name*` | Có (1 lần) |
 | `addReader` | `POST /api/reader/add-reader` | `serialNumber*`, `status*`, `readerType*`, `merchantId*` | Không |
 | `getReader` | `POST /api/reader/get-reader` | `serialNumber*` | Có (1 lần) |
 | `resetConfigFlags` | `POST /api/reader/reset-config-flags` | `serialNumber` hoặc `allReaders`, `configType` | Không |
@@ -224,13 +225,15 @@ Field có dấu `*` là bắt buộc. Định nghĩa đầy đủ (path, field, 
 | Field | Quy tắc |
 |---|---|
 | `merchantId` | Số nguyên dương |
-| `status` | `ACTIVE` hoặc `INACTIVE` |
+| `status` | `ACTIVE`, `PENDING` hoặc `SUSPENDED` (theo API docs của server) |
 | `configType` | `EMV_CONFIG` hoặc `CAPK`; để trống = reset cả 2 cờ |
 | `pin`, `newPin` | 6 đến 8 chữ số |
 | `phone` | Đúng 10 chữ số |
 | `email` | Đúng định dạng email |
 | `currency` | 3 chữ in hoa theo ISO 4217, ví dụ `VND` |
 | `address` (`addSysTid`) | Tối đa 255 ký tự |
+| `sysTid`, `acquirerTid` (`addSysTid`) | Đúng 8 ký tự |
+| `sysMid`, `acquirerMid` (`addSysTid`) | Đúng 15 ký tự |
 | `allReaders` | Kiểu bool (`true`/`false`), không nhận chuỗi `"true"` |
 
 Quy tắc liên quan nhiều field:
@@ -243,7 +246,7 @@ Quy tắc liên quan nhiều field:
 Gọi theo tên API (tiện khi tên API là biến):
 
 ```php
-Yii::$app->payswitch->call('getSysTid', ['sysTid' => 'ST00000001']);
+Yii::$app->payswitch->call('getSysTid', ['sysTid' => 'ST000001']);
 ```
 
 Dùng client không qua Yii component (script, queue job, test):
@@ -294,6 +297,9 @@ Yii::$app->payswitch->updateMerchant([
     'address' => '456 Le Loi',
 ]);
 
+// Xem acquirer theo tên (không có → BusinessException 404)
+Yii::$app->payswitch->getAcquirer(['name' => 'ACQ00000001']);
+
 // Tạo acquirer (tên là duy nhất, trùng tên → BusinessException 409)
 Yii::$app->payswitch->addAcquirer([
     'name' => 'ACQ00000001',
@@ -332,23 +338,23 @@ Yii::$app->payswitch->resetConfigFlags(['allReaders' => true, 'configType' => Co
 ```php
 // Thêm SYS TID (kèm acquirer TID tùy chọn)
 Yii::$app->payswitch->addSysTid([
-    'sysTid' => 'ST00000001',
-    'sysMid' => 'SM00000001',
+    'sysTid' => 'ST000001',          // 8 ký tự
+    'sysMid' => 'SM0000000000001',   // 15 ký tự
     'pin' => '123456',               // 6-8 chữ số
     'merchantId' => 42,
     'address' => '123 Nguyen Hue, Ho Chi Minh',
-    'acquirerTid' => 'T00000001',     // tùy chọn; nếu có thì phải có acquirer
-    'acquirerMid' => 'M00000001',
+    'acquirerTid' => 'T0000001',      // tùy chọn, 8 ký tự; nếu có thì phải có acquirer
+    'acquirerMid' => 'M00000000000001', // 15 ký tự
     'acquirer' => 'ACQ00000001',
     'currency' => 'VND',
 ]);
 
 // Xem SYS TID
-Yii::$app->payswitch->getSysTid(['sysTid' => 'ST00000001']);
+Yii::$app->payswitch->getSysTid(['sysTid' => 'ST000001']);
 
 // Gắn thêm acquirer TID vào SYS TID đã có
 Yii::$app->payswitch->addAcquirerTid([
-    'sysTid' => 'ST00000001',
+    'sysTid' => 'ST000001',
     'tid' => 'U00000002',
     'mid' => 'M00000001',
     'acquirer' => 'ACQ00000001',
@@ -360,10 +366,10 @@ Yii::$app->payswitch->addAcquirerTid([
 Yii::$app->payswitch->getAcquirerTid(['tid' => 'U00000002', 'acquirer' => 'ACQ00000001']);
 
 // Đổi PIN
-Yii::$app->payswitch->changeSysTidPin(['sysTid' => 'ST00000001', 'newPin' => '654321']);
+Yii::$app->payswitch->changeSysTidPin(['sysTid' => 'ST000001', 'newPin' => '654321']);
 
 // Khóa / mở SYS TID
-Yii::$app->payswitch->updateSysTidStatus(['sysTid' => 'ST00000001', 'status' => CommonStatus::INACTIVE]);
+Yii::$app->payswitch->updateSysTidStatus(['sysTid' => 'ST000001', 'status' => CommonStatus::SUSPENDED]);
 ```
 
 ### 5.4. Health
@@ -382,13 +388,13 @@ Lời gọi `addSysTid` ở mục 5.3 gửi lên payload:
 
 ```json
 {
-  "sysTid": "ST00000001",
-  "sysMid": "SM00000001",
+  "sysTid": "ST000001",
+  "sysMid": "SM0000000000001",
   "pin": "123456",
   "merchantId": 42,
   "address": "123 Nguyen Hue, Ho Chi Minh",
-  "acquirerTid": "T00000001",
-  "acquirerMid": "M00000001",
+  "acquirerTid": "T0000001",
+  "acquirerMid": "M00000000000001",
   "acquirer": "ACQ00000001",
   "currency": "VND"
 }
@@ -398,10 +404,10 @@ Response thành công (`$response->data`):
 
 ```json
 {
-  "code": "200",
+  "code": 0,
   "message": "Success",
   "timestamp": "2026-11-18T10:00:00",
-  "data": { "sysTid": "ST00000001", "acquirerTid": "T00000001" }
+  "data": { "sysTid": "ST000001", "acquirerTid": "T0000001" }
 }
 ```
 
@@ -427,7 +433,7 @@ Mọi exception kế thừa `Haidev6199\PaySwitch\Exceptions\PaySwitchException`
 | `ConnectionException` | Không kết nối được tới server | - |
 | `TimeoutException` | Hết thời gian chờ | - |
 | `HttpException` | HTTP 4xx/5xx, body không có `code` + `message` | `getHttpStatus()`, `getRawBody()` |
-| `BusinessException` | Body có `code` khác `"200"` (kể cả HTTP 200), hoặc HTTP 4xx/5xx có `code` + `message` | `getErrorCode()`, `getHttpStatus()`, `getRawBody()` |
+| `BusinessException` | Body có `code` khác `0`/`"200"` (kể cả HTTP 200), hoặc HTTP 4xx/5xx có `code` + `message` | `getErrorCode()`, `getHttpStatus()`, `getErrorDetails()`, `getRawBody()` |
 | `InvalidResponseException` | HTTP 2xx nhưng body không phải JSON hoặc thiếu `code`/`message` | `getHttpStatus()`, `getRawBody()` |
 
 Mẫu xử lý:
@@ -455,11 +461,12 @@ try {
 ```
 
 Thông báo trong `ValidationException` không chứa giá trị đầu vào (không lộ password/pin).
+Với lỗi dữ liệu phía server (HTTP 400), `BusinessException::getErrorDetails()` trả chi tiết theo field (`errorDetails` trong body).
 `getRawBody()` chỉ dùng để debug nội bộ; không đưa vào log hoặc phản hồi cho người dùng cuối.
 
 ## 7. Dùng trong controller
 
-[examples/PaySwitchController.php](examples/PaySwitchController.php) là controller mẫu có đủ 13 API. Body JSON của request được truyền thẳng vào extension, lỗi được gom về một hàm `respond()`:
+[examples/PaySwitchController.php](examples/PaySwitchController.php) là controller mẫu có đủ 14 API. Body JSON của request được truyền thẳng vào extension, lỗi được gom về một hàm `respond()`:
 
 ```php
 public function actionUpdateMerchant(): Response
@@ -500,7 +507,7 @@ Controller mẫu tắt CSRF vì là API JSON. Khi dùng thật cần thêm xác 
 composer install
 vendor/bin/phpunit                          # toàn bộ
 vendor/bin/phpunit --testsuite Unit         # cấu hình, validation, parse response, retry, timeout
-vendor/bin/phpunit --testsuite Integration  # 13 API với phản hồi giả lập: đúng path, payload, lỗi nghiệp vụ
+vendor/bin/phpunit --testsuite Integration  # 14 API với phản hồi giả lập: đúng path, payload, lỗi nghiệp vụ
 ```
 
 ### 8.2. Smoke test với server thật
@@ -549,6 +556,32 @@ Lưu ý:
 - Dữ liệu tạo ra có hậu tố thời gian để không trùng giữa các lần chạy.
 - Script không gọi `resetConfigFlags` với `allReaders = true`.
 
+### 8.3. Thêm dữ liệu cho 1 merchant
+
+[examples/seed_data.php](examples/seed_data.php) gọi API theo thứ tự: acquirer (nếu chưa có) → merchant → SYS TID kèm acquirer TID → reader.
+
+1. Sửa mảng `$data` ở đầu file (acquirer, merchant, sysTid, reader). `merchantId` và tên acquirer được tự điền vào các bước sau.
+2. Kiểm tra dữ liệu, không gọi API (password và pin được che khi in):
+
+   ```bash
+   php examples/seed_data.php --dry-run
+   ```
+
+3. Chạy thật (script hỏi xác nhận `y/N`; thêm `--yes` để bỏ qua câu hỏi):
+
+   ```bash
+   php examples/seed_data.php
+   ```
+
+Kết quả mỗi bước là `CREATED`, `EXISTS` hoặc `FAILED`; cuối cùng in tóm tắt merchantId, sysTid, acquirerTid, serialNumber.
+
+- Acquirer được kiểm tra bằng `getAcquirer` trước khi thêm.
+- Chạy lại không tạo trùng: acquirer, SYS TID, acquirer TID, reader đã có được bỏ qua (`EXISTS`).
+- Merchant không tra được theo username: sau lần chạy đầu, điền `merchantId` in ra vào `$data['merchant']['merchantId']` để lần sau dùng merchant đó thay vì tạo mới.
+- Nếu SYS TID đã có nhưng acquirer TID chưa có, script gọi `addAcquirerTid` để gắn thêm.
+- Chưa có thông tin reader: để `'reader' => null`, bước reader được bỏ qua (`SKIP`). Khi có, điền khối reader và `merchantId` rồi chạy lại: các bước trước báo `EXISTS`, chỉ reader được tạo.
+- Gặp lỗi ở bước nào thì dừng ngay ở bước đó. Lỗi timeout/kết nối khi thêm: kiểm tra trên PaySwitch trước khi chạy lại.
+
 Kịch bản test thủ công chi tiết: [docs/MANUAL_TEST.md](docs/MANUAL_TEST.md).
 
 ## 9. Bảo mật
@@ -578,6 +611,7 @@ Kịch bản test thủ công chi tiết: [docs/MANUAL_TEST.md](docs/MANUAL_TEST
 - Cấu hình mẫu: [examples/config/web.php](examples/config/web.php)
 - Controller mẫu: [examples/PaySwitchController.php](examples/PaySwitchController.php)
 - Smoke test: [examples/smoke_test.php](examples/smoke_test.php)
+- Thêm dữ liệu cho 1 merchant: [examples/seed_data.php](examples/seed_data.php)
 - Test thủ công trong app `bidv-vinat`: [docs/MANUAL_TEST.md](docs/MANUAL_TEST.md)
 
 Package được publish lên Packagist với tên `haidev6199/yii2-payswitch`.

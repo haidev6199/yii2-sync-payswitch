@@ -38,6 +38,18 @@ final class PaySwitchClientTest extends TestCase
         self::assertSame($body, $response->data);
     }
 
+    public function testIntegerCodeZeroIsSuccess(): void
+    {
+        // Định dạng thực tế của server UAT: code là số nguyên 0
+        $body = ['code' => 0, 'message' => 'Success', 'data' => ['id' => 1, 'name' => 'ACQ_STB']];
+        $transport = (new MockTransport())->respondJson(200, $body);
+
+        $response = $this->client($transport)->getAcquirer(['name' => 'ACQ_STB']);
+
+        self::assertTrue($response->success);
+        self::assertSame($body, $response->data);
+    }
+
     public function testBusinessErrorWithHttp200IsThrown(): void
     {
         $transport = (new MockTransport())->respondJson(200, ['code' => '01', 'message' => 'Sai dữ liệu']);
@@ -67,6 +79,22 @@ final class PaySwitchClientTest extends TestCase
         } catch (BusinessException $e) {
             self::assertSame('404', $e->getErrorCode());
             self::assertSame(404, $e->getHttpStatus());
+        }
+    }
+
+    public function testBusinessExceptionExposesErrorDetails(): void
+    {
+        $transport = (new MockTransport())->respondJson(400, [
+            'code' => 400,
+            'message' => 'Dữ liệu không hợp lệ',
+            'errorDetails' => ['sysMid' => 'size must be between 15 and 15'],
+        ]);
+
+        try {
+            $this->client($transport)->getSysTid(['sysTid' => 'ST000001']);
+            self::fail('Phải ném BusinessException');
+        } catch (BusinessException $e) {
+            self::assertSame(['sysMid' => 'size must be between 15 and 15'], $e->getErrorDetails());
         }
     }
 

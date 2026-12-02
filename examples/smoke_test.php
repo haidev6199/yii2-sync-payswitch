@@ -101,6 +101,9 @@ $run = function (string $name, callable $fn, string $expect = 'success') use (&$
     } catch (BusinessException $e) {
         $got = BusinessException::class;
         $detail = sprintf('http=%d code=%s message=%s', $e->getHttpStatus(), $e->getErrorCode(), $e->getMessage());
+        if ($e->getErrorDetails() !== []) {
+            $detail .= ' details=' . json_encode($e->getErrorDetails(), JSON_UNESCAPED_UNICODE);
+        }
     } catch (HttpException $e) {
         $got = HttpException::class;
         $detail = sprintf('http=%d message=%s', $e->getHttpStatus(), $e->getMessage());
@@ -264,11 +267,11 @@ if ($writeMode) {
 
     echo "\n--- MID / TID ---\n";
     if ($merchantId !== null) {
-        $sysTid = 'ST' . $suffix;
+        $sysTid = 'ST' . substr($suffix, -6);                     // đúng 8 ký tự
         if ($run('addSysTid(' . $sysTid . ')', function () use ($client, $sysTid, $suffix, $merchantId) {
             return $client->addSysTid([
                 'sysTid' => $sysTid,
-                'sysMid' => 'SM' . $suffix,
+                'sysMid' => 'SM' . str_pad($suffix, 13, '0', STR_PAD_LEFT), // đúng 15 ký tự
                 'pin' => '123456',
                 'merchantId' => $merchantId,
                 'address' => '123 Nguyen Hue, Ho Chi Minh',
@@ -303,8 +306,8 @@ if ($writeMode) {
             $run('changeSysTidPin(' . $sysTid . ')', function () use ($client, $sysTid) {
                 return $client->changeSysTidPin(['sysTid' => $sysTid, 'newPin' => '654321']);
             });
-            $run('updateSysTidStatus(' . $sysTid . ', INACTIVE)', function () use ($client, $sysTid) {
-                return $client->updateSysTidStatus(['sysTid' => $sysTid, 'status' => CommonStatus::INACTIVE]);
+            $run('updateSysTidStatus(' . $sysTid . ', SUSPENDED)', function () use ($client, $sysTid) {
+                return $client->updateSysTidStatus(['sysTid' => $sysTid, 'status' => CommonStatus::SUSPENDED]);
             });
         } else {
             $skip('getSysTid / acquirerTid / changePin / updateStatus', 'addSysTid thất bại');

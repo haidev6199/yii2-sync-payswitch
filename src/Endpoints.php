@@ -8,7 +8,8 @@ use Haidev6199\PaySwitch\Exceptions\ValidationException;
  * Khai báo các API PaySwitch: path, có phải endpoint chỉ đọc (được retry) và danh sách field + rule.
  *
  * Thứ tự field là thứ tự key trong payload gửi lên.
- * Rule (xem Validator): required, id, bool, email, phone, pin, status, currency, configType, max:N.
+ * Rule (xem Validator): required, id, bool, email, phone, pin, status, currency, configType, max:N, len:N.
+ * Độ dài theo API docs của server (/api-docs).
  */
 final class Endpoints
 {
@@ -58,6 +59,13 @@ final class Endpoints
                 'status' => ['status'],
             ],
         ],
+        'getAcquirer' => [
+            'path' => '/api/merchant/get-acquirer',
+            'readOnly' => true,
+            'fields' => [
+                'name' => ['required'],
+            ],
+        ],
 
         // ---- Reader ----
         'addReader' => [
@@ -89,18 +97,18 @@ final class Endpoints
         ],
 
         // ---- MID / TID ----
-        // acquirerTid yêu cầu kèm acquirer.
+        // acquirerTid yêu cầu kèm acquirer. sysTid/acquirerTid đúng 8 ký tự, sysMid/acquirerMid đúng 15 ký tự.
         'addSysTid' => [
             'path' => '/api/mid-tid/add-sys-tid',
             'readOnly' => false,
             'fields' => [
-                'sysTid' => ['required'],
-                'sysMid' => ['required'],
+                'sysTid' => ['required', 'len:8'],
+                'sysMid' => ['required', 'len:15'],
                 'pin' => ['required', 'pin'],
                 'merchantId' => ['required', 'id'],
                 'address' => ['max:255'],
-                'acquirerTid' => [],
-                'acquirerMid' => [],
+                'acquirerTid' => ['len:8'],
+                'acquirerMid' => ['len:15'],
                 'acquirer' => [],
                 'currency' => ['currency'],
             ],

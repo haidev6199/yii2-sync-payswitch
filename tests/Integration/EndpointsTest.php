@@ -46,6 +46,12 @@ final class EndpointsTest extends TestCase
                 '/api/merchant/add-acquirer',
                 ['name', 'description', 'status'],
             ],
+            'get-acquirer' => [
+                'getAcquirer',
+                ['name' => 'ACQ00000001'],
+                '/api/merchant/get-acquirer',
+                ['name'],
+            ],
             'add-reader' => [
                 'addReader',
                 ['serialNumber' => 'SN0000000001', 'status' => 'ACTIVE', 'readerType' => 'PAX_A920', 'merchantId' => 42],
@@ -66,13 +72,13 @@ final class EndpointsTest extends TestCase
             ],
             'add-sys-tid' => [
                 'addSysTid',
-                ['sysTid' => 'ST00000001', 'sysMid' => 'SM00000001', 'pin' => '123456', 'merchantId' => 42, 'address' => '123 Nguyen Hue', 'acquirerTid' => 'T00000001', 'acquirerMid' => 'M00000001', 'acquirer' => 'ACQ00000001', 'currency' => 'VND'],
+                ['sysTid' => 'ST000001', 'sysMid' => 'SM0000000000001', 'pin' => '123456', 'merchantId' => 42, 'address' => '123 Nguyen Hue', 'acquirerTid' => 'T0000001', 'acquirerMid' => 'M00000000000001', 'acquirer' => 'ACQ00000001', 'currency' => 'VND'],
                 '/api/mid-tid/add-sys-tid',
                 ['sysTid', 'sysMid', 'pin', 'merchantId', 'address', 'acquirerTid', 'acquirerMid', 'acquirer', 'currency'],
             ],
             'add-acquirer-tid' => [
                 'addAcquirerTid',
-                ['sysTid' => 'ST00000001', 'tid' => 'U00000002', 'mid' => 'M00000001', 'acquirer' => 'ACQ00000001', 'status' => 'ACTIVE', 'currency' => 'VND'],
+                ['sysTid' => 'ST000001', 'tid' => 'U00000002', 'mid' => 'M00000001', 'acquirer' => 'ACQ00000001', 'status' => 'ACTIVE', 'currency' => 'VND'],
                 '/api/mid-tid/add-acquirer-tid',
                 ['sysTid', 'tid', 'mid', 'acquirer', 'status', 'currency'],
             ],
@@ -84,19 +90,19 @@ final class EndpointsTest extends TestCase
             ],
             'get-sys-tid' => [
                 'getSysTid',
-                ['sysTid' => 'ST00000001'],
+                ['sysTid' => 'ST000001'],
                 '/api/mid-tid/get-sys-tid',
                 ['sysTid'],
             ],
             'change-sys-tid-pin' => [
                 'changeSysTidPin',
-                ['sysTid' => 'ST00000001', 'newPin' => '654321'],
+                ['sysTid' => 'ST000001', 'newPin' => '654321'],
                 '/api/mid-tid/change-sys-tid-pin',
                 ['sysTid', 'newPin'],
             ],
             'update-sys-tid-status' => [
                 'updateSysTidStatus',
-                ['sysTid' => 'ST00000001', 'status' => 'INACTIVE'],
+                ['sysTid' => 'ST000001', 'status' => 'SUSPENDED'],
                 '/api/mid-tid/update-sys-tid-status',
                 ['sysTid', 'status'],
             ],

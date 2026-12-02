@@ -3,7 +3,7 @@
 namespace Haidev6199\PaySwitch\Exceptions;
 
 /**
- * Lỗi nghiệp vụ PaySwitch: body có code khác "200" (kể cả khi HTTP 200), hoặc HTTP 4xx/5xx có code + message.
+ * Lỗi nghiệp vụ PaySwitch: body có code khác 0/"200" (kể cả khi HTTP 200), hoặc HTTP 4xx/5xx có code + message.
  */
 class BusinessException extends PaySwitchException
 {
@@ -13,13 +13,25 @@ class BusinessException extends PaySwitchException
     private $httpStatus;
     /** @var string|null */
     private $rawBody;
+    /** @var array<mixed> */
+    private $errorDetails;
 
-    public function __construct(string $message, string $errorCode, int $httpStatus, ?string $rawBody = null, ?\Throwable $previous = null)
-    {
+    /**
+     * @param array<mixed> $errorDetails chi tiết lỗi theo field từ body (errorDetails)
+     */
+    public function __construct(
+        string $message,
+        string $errorCode,
+        int $httpStatus,
+        ?string $rawBody = null,
+        ?\Throwable $previous = null,
+        array $errorDetails = []
+    ) {
         parent::__construct($message, 0, $previous);
         $this->errorCode = $errorCode;
         $this->httpStatus = $httpStatus;
         $this->rawBody = $rawBody;
+        $this->errorDetails = $errorDetails;
     }
 
     public function getErrorCode(): string
@@ -35,5 +47,16 @@ class BusinessException extends PaySwitchException
     public function getRawBody(): ?string
     {
         return $this->rawBody;
+    }
+
+    /**
+     * Chi tiết lỗi server trả về trong `errorDetails` (thường là field => thông báo khi HTTP 400).
+     * Mảng rỗng nếu server không gửi.
+     *
+     * @return array<mixed>
+     */
+    public function getErrorDetails(): array
+    {
+        return $this->errorDetails;
     }
 }
